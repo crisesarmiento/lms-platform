@@ -6,6 +6,7 @@ import Logo from "@/public/logo.png";
 import { ThemeToggle } from "@/components/ui/themeToggle";
 import { authClient } from "@/lib/auth-client";
 import { buttonVariants } from "@/components/ui/button";
+import { UserDropdown } from "./UserDropdown";
 
 const navigationItems = [
   {
@@ -50,7 +51,11 @@ export function Navbar() {
           <div className="flex items-center space-x-4">
             <ThemeToggle />
             {isPending ? null : session ? (
-              <p> Logged in</p>
+              <UserDropdown
+                name={session.user.name}
+                email={session.user.email}
+                image={session.user.image || ""}
+              />
             ) : (
               <>
                 <Link
