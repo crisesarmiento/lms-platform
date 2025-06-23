@@ -136,3 +136,7 @@ dist
 .pnp.*
 
 /lib/generated/prisma
+
+
+#Ignore windsurf AI rules
+.windsurfrules
