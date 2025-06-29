@@ -51,10 +51,10 @@ export function NavUser() {
               <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage
                   src={
-                    session?.user?.image ??
-                    `https://avatar.vercel.sh/${session?.user?.email}`
+                    session?.user.image ??
+                    `https://avatar.vercel.sh/${session?.user.email}`
                   }
-                  alt={session?.user?.name}
+                  alt={session?.user.name}
                 />
                 <AvatarFallback className="rounded-lg">
                   {session?.user.name && session?.user.name.length > 0
@@ -64,12 +64,12 @@ export function NavUser() {
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
-                  {session?.user?.name && session?.user?.name.length > 0
-                    ? session?.user?.name
-                    : session?.user?.email.split("@")[0]}
+                  {session?.user.name && session?.user.name.length > 0
+                    ? session?.user.name
+                    : session?.user.email.split("@")[0]}
                 </span>
                 <span className="text-muted-foreground truncate text-xs">
-                  {session?.user?.email}
+                  {session?.user.email}
                 </span>
               </div>
               <IconDotsVertical className="ml-auto size-4" />
@@ -86,10 +86,10 @@ export function NavUser() {
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage
                     src={
-                      session?.user?.image ??
-                      `https://avatar.vercel.sh/${session?.user?.email}`
+                      session?.user.image ??
+                      `https://avatar.vercel.sh/${session?.user.email}`
                     }
-                    alt={session?.user?.name}
+                    alt={session?.user.name}
                   />
                   <AvatarFallback className="rounded-lg">
                     {session?.user.name && session?.user.name.length > 0
@@ -99,12 +99,12 @@ export function NavUser() {
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
-                    {session?.user?.name && session?.user?.name.length > 0
-                      ? session?.user?.name
-                      : session?.user?.email.split("@")[0]}
+                    {session?.user.name && session?.user.name.length > 0
+                      ? session.user.name
+                      : session?.user.email.split("@")[0]}
                   </span>
                   <span className="text-muted-foreground truncate text-xs">
-                    {session?.user?.email && session?.user?.email}
+                    {session?.user.email && session?.user.email}
                   </span>
                 </div>
               </div>
