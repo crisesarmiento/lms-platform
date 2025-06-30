@@ -39,6 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/rich-text-editor/Editor";
+import { Uploader } from "@/components/file-uploader/Uploader";
 
 export default function CourseCreatePage() {
   // 1. Define your form
@@ -170,7 +171,8 @@ export default function CourseCreatePage() {
                   <FormItem className="w-full">
                     <FormLabel>Thumbnail Image</FormLabel>
                     <FormControl>
-                      <Input placeholder="thumbnail url" {...field} />
+                      {/* <Input placeholder="thumbnail url" {...field} /> */}
+                      <Uploader />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
