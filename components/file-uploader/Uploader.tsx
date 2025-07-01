@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { FileRejection, useDropzone } from "react-dropzone";
 import { Card, CardContent } from "../ui/card";
 import { cn } from "@/lib/utils";
-import { RenderEmptyState, RenderErrorState } from "./RenderState";
+import {
+  RenderEmptyState,
+  RenderErrorState,
+  RenderUploadedState,
+  RenderUploadingState,
+} from "./RenderState";
 import { toast } from "sonner";
 import { useState } from "react";
 import { v4 as uuidv4 } from "uuid";
@@ -21,20 +26,25 @@ interface UploaderState {
   fileType: "image" | "video";
 }
 
-export function Uploader() {
-  const [file, setFile] = useState<UploaderState>({
+interface UploaderProps {
+  value?: string;
+  onChange?: (value: string) => void;
+}
+
+export function Uploader({ value, onChange }: UploaderProps) {
+  const [fileState, setFileState] = useState<UploaderState>({
     id: null,
     file: null,
     uploading: false,
     progress: 0,
-    key: undefined,
     isDeleting: false,
     error: false,
     fileType: "image",
+    key: value,
   });
 
   async function uploadFile(file: File) {
-    setFile((prev) => ({
+    setFileState((prev) => ({
       ...prev,
       uploading: true,
       progress: 0,
@@ -55,7 +65,7 @@ export function Uploader() {
 
       if (!presignedResponse.ok) {
         toast.error("Failed to get presigned URL");
-        setFile((prev) => ({
+        setFileState((prev) => ({
           ...prev,
           uploading: false,
           progress: 0,
@@ -71,7 +81,7 @@ export function Uploader() {
         xhr.upload.onprogress = (event) => {
           if (event.lengthComputable) {
             const progress = (event.loaded / event.total) * 100;
-            setFile((prev) => ({
+            setFileState((prev) => ({
               ...prev,
               progress: Math.round(progress),
             }));
@@ -79,12 +89,14 @@ export function Uploader() {
         };
         xhr.onload = () => {
           if (xhr.status === 200 || xhr.status === 204) {
-            setFile((prev) => ({
+            setFileState((prev) => ({
               ...prev,
               uploading: false,
               progress: 100,
               key,
             }));
+
+            onChange?.(key);
 
             toast.success("File uploaded successfully");
             resolve();
@@ -104,7 +116,7 @@ export function Uploader() {
       });
     } catch (error) {
       toast.error("Failed to upload file");
-      setFile((prev) => ({
+      setFileState((prev) => ({
         ...prev,
         progress: 0,
         error: true,
@@ -113,23 +125,82 @@ export function Uploader() {
     }
   }
 
-  const onDrop = useCallback((acceptedFiles: File[]) => {
-    if (acceptedFiles.length > 0) {
-      const file = acceptedFiles[0];
-      setFile({
-        id: uuidv4(),
-        file: file,
+  const onDrop = useCallback(
+    (acceptedFiles: File[]) => {
+      if (acceptedFiles.length > 0) {
+        const file = acceptedFiles[0];
+
+        if (fileState.objectUrl && !fileState.objectUrl.startsWith("http")) {
+          URL.revokeObjectURL(fileState.objectUrl);
+        }
+
+        setFileState({
+          id: uuidv4(),
+          file: file,
+          uploading: false,
+          progress: 0,
+          isDeleting: false,
+          error: false,
+          fileType: "image",
+          objectUrl: URL.createObjectURL(file),
+        });
+
+        uploadFile(file);
+      }
+    },
+    [fileState.objectUrl]
+  );
+
+  async function handleRemoveFile() {
+    if (fileState.isDeleting || !fileState.objectUrl) return;
+    try {
+      setFileState(() => ({
+        ...fileState,
+        isDeleting: true,
+      }));
+      const response = await fetch(`/api/s3/delete`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ key: fileState.key }),
+      });
+      if (!response.ok) {
+        toast.error("Failed to delete file");
+        setFileState((prev) => ({
+          ...prev,
+          isDeleting: true,
+          error: true,
+        }));
+        return;
+      }
+      if (fileState.objectUrl && !fileState.objectUrl.startsWith("http")) {
+        URL.revokeObjectURL(fileState.objectUrl);
+      }
+
+      onChange?.("");
+
+      setFileState(() => ({
+        file: null,
         uploading: false,
         progress: 0,
+        key: undefined,
         isDeleting: false,
         error: false,
         fileType: "image",
-        objectUrl: URL.createObjectURL(file),
-      });
-
-      uploadFile(file);
+        objectUrl: undefined,
+        id: null,
+      }));
+      toast.success("File deleted successfully");
+    } catch (error) {
+      toast.error("Removing file failed, please try again");
+      setFileState((prev) => ({
+        ...prev,
+        isDeleting: false,
+        error: true,
+      }));
     }
-  }, []);
+  }
 
   const rejectedFiles = useCallback((rejectedFiles: FileRejection[]) => {
     if (rejectedFiles.length) {
@@ -156,20 +227,39 @@ export function Uploader() {
   }, []);
 
   const renderContent = () => {
-    if (file.uploading) {
-      return <h1>Uploading...</h1>;
+    if (fileState.uploading) {
+      return (
+        <RenderUploadingState
+          progress={fileState.progress}
+          file={fileState.file!}
+        />
+      );
     }
 
-    if (file.error) {
+    if (fileState.error) {
       return <RenderErrorState />;
     }
 
-    if (file.objectUrl) {
-      return <h1>File uploaded successfully</h1>;
+    if (fileState.objectUrl) {
+      return (
+        <RenderUploadedState
+          previewUrl={fileState.objectUrl}
+          isDeleting={fileState.isDeleting}
+          handleRemoveFile={handleRemoveFile}
+        />
+      );
     }
 
     return <RenderEmptyState isDragActive={isDragActive} />;
   };
+
+  useEffect(() => {
+    return () => {
+      if (fileState.objectUrl && !fileState.objectUrl.startsWith("http")) {
+        URL.revokeObjectURL(fileState.objectUrl);
+      }
+    };
+  }, [fileState.objectUrl]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -180,6 +270,7 @@ export function Uploader() {
     onDropRejected: (fileRejections) => {
       rejectedFiles(fileRejections);
     },
+    disabled: fileState.uploading || !!fileState.objectUrl,
   });
 
   return (
