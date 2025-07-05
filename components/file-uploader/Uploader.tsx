@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { useState } from "react";
 import { v4 as uuidv4 } from "uuid";
+import { useConstructUrl } from "@/hooks/use-construct-url";
 
 interface UploaderState {
   id: string | null;
@@ -32,6 +33,8 @@ interface UploaderProps {
 }
 
 export function Uploader({ value, onChange }: UploaderProps) {
+  const fileUrl = useConstructUrl(value || "");
+
   const [fileState, setFileState] = useState<UploaderState>({
     id: null,
     file: null,
@@ -41,6 +44,7 @@ export function Uploader({ value, onChange }: UploaderProps) {
     error: false,
     fileType: "image",
     key: value,
+    objectUrl: fileUrl,
   });
 
   async function uploadFile(file: File) {

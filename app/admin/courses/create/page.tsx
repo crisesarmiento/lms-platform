@@ -42,7 +42,7 @@ import { RichTextEditor } from "@/components/rich-text-editor/Editor";
 import { Uploader } from "@/components/file-uploader/Uploader";
 import { useTransition } from "react";
 import { tryCatch } from "@/hooks/try-catch";
-import { CreateCourse } from "./actions";
+import { createCourse } from "./actions";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -70,7 +70,7 @@ export default function CourseCreationPage() {
   // 2. Define a submit handler
   const onSubmit = (values: CourseSchemaType) => {
     startTransition(async () => {
-      const { data: result, error } = await tryCatch(CreateCourse(values));
+      const { data: result, error } = await tryCatch(createCourse(values));
 
       if (error) {
         toast.error(error.message);
@@ -175,11 +175,6 @@ export default function CourseCreationPage() {
                     <FormLabel>Description</FormLabel>
                     <FormControl>
                       <RichTextEditor field={field} />
-                      {/* <Textarea
-                        placeholder="Description"
-                        className="min-h-[120]"
-                        {...field}
-                      /> */}
                     </FormControl>
                     <FormMessage />
                   </FormItem>

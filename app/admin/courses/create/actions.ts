@@ -17,10 +17,9 @@ const aj = arcjet.withRule(detectBot({
     max: 5,
 }));
 
-export async function CreateCourse(values: CourseSchemaType): Promise<ApiResponse> {
+export async function createCourse(values: CourseSchemaType): Promise<ApiResponse> {
+    const session = await requireAdmin()
     try {
-        const session = await requireAdmin()
-
         const req = await request()
         const decision = await aj.protect(req, {
             fingerprint: session?.user.id as string

@@ -9,7 +9,6 @@ export async function adminGetCourses() {
             createdAt: "desc"
         },
         select: {
-
             id: true,
             title: true,
             description: true,
