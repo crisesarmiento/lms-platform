@@ -42,6 +42,8 @@ import { toast } from "sonner";
 import { reorderChapter, reorderLessons } from "../actions";
 import { NewChapterModal } from "./newChapterModal";
 import { NewLessonModal } from "./NewLessonModal";
+import { DeleteLesson } from "./DeleteLesson";
+import { DeleteChapter } from "./DeleteChapter";
 
 interface iAppProps {
   data: AdminCourseSingularType;
@@ -176,7 +178,7 @@ export function CourseStructure({ data }: iAppProps) {
         });
 
         const reorderChapterPromise = () =>
-          reorderChapter(courseId, chaptersToUpdate);
+          reorderChapter({ courseId, chapters: chaptersToUpdate });
 
         toast.promise(reorderChapterPromise(), {
           loading: "Reordering chapters...",
@@ -259,7 +261,7 @@ export function CourseStructure({ data }: iAppProps) {
         });
 
         const reorderLessonsPromise = () =>
-          reorderLessons(chapterId, lessonsToUpdate, courseId);
+          reorderLessons({ chapterId, lessons: lessonsToUpdate, courseId });
 
         toast.promise(reorderLessonsPromise(), {
           loading: "Reordering lessons...",
@@ -343,9 +345,7 @@ export function CourseStructure({ data }: iAppProps) {
                             {item.title}
                           </p>
                         </div>
-                        <Button size="icon" variant="outline">
-                          <Trash2 className="size-4" />
-                        </Button>
+                        <DeleteChapter courseId={data.id} chapterId={item.id} />
                       </div>
                       <CollapsibleContent>
                         <div className="p-1">
@@ -379,9 +379,11 @@ export function CourseStructure({ data }: iAppProps) {
                                         {lesson.title}
                                       </Link>
                                     </div>
-                                    <Button variant="outline" size="icon">
-                                      <Trash2 className="size-4" />
-                                    </Button>
+                                    <DeleteLesson
+                                      lessonId={lesson.id}
+                                      courseId={data.id}
+                                      chapterId={item.id}
+                                    />
                                   </div>
                                 )}
                               </SortableItem>

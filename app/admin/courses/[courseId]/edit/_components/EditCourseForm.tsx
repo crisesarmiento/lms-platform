@@ -67,7 +67,7 @@ export function EditCourseForm({ data }: iAppProps) {
   const onSubmit = (values: CourseSchemaType) => {
     startTransition(async () => {
       const { data: result, error } = await tryCatch(
-        editCourse(values, data.id)
+        editCourse({ data: values, courseId: data.id })
       );
 
       if (error) {

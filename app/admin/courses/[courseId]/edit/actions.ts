@@ -18,7 +18,7 @@ const aj = arcjet.withRule(detectBot({
     max: 5,
 }));
 
-export async function editCourse(data: CourseSchemaType, courseId: string): Promise<ApiResponse> {
+export async function editCourse({data, courseId}: {data: CourseSchemaType, courseId: string}): Promise<ApiResponse> {
     const user = await requireAdmin()
     try {
         const req = await request()
@@ -71,7 +71,7 @@ export async function editCourse(data: CourseSchemaType, courseId: string): Prom
     }
 }
 
-export async function reorderChapter(courseId: string, chapters: { id: string; position: number }[]): Promise<ApiResponse> {
+export async function reorderChapter({courseId, chapters}: {courseId: string, chapters: { id: string; position: number }[]}):Promise<ApiResponse> {
     await requireAdmin()
     try {
         if (!chapters || chapters.length === 0) {
@@ -108,7 +108,7 @@ export async function reorderChapter(courseId: string, chapters: { id: string; p
     }
 }
 
-export async function reorderLessons(chapterId: string, lessons: { id: string; position: number }[], courseId: string): Promise<ApiResponse> {
+export async function reorderLessons({chapterId, lessons, courseId}: {chapterId: string, lessons: { id: string; position: number }[], courseId: string}): Promise<ApiResponse> {
     await requireAdmin()
     try {
         if (!lessons || lessons.length === 0) {
@@ -238,6 +238,148 @@ export async function createLesson(values: LessonSchemaType): Promise<ApiRespons
         return {
             status: "error",
             message: "Failed to create lesson"
+        }
+    }
+}
+
+
+export async function deleteLesson({chapterId, courseId, lessonId}: {chapterId: string, courseId: string, lessonId: string}): Promise<ApiResponse> {
+    await requireAdmin()
+    try {
+        const chapterWithLessons = await prisma.chapter.findUnique({
+            where: {
+                id: chapterId
+            },
+            select: {
+                lessons: {
+                    orderBy: {
+                        position: "asc",
+                    },
+                    select: {
+                        id: true,
+                        position: true,
+                    }
+                },
+            },
+        })
+
+        if (!chapterWithLessons) {
+            return {
+                status: "error",
+                message: "Chapter not found"
+            }
+        }
+
+        const lessons = chapterWithLessons.lessons
+
+        const lessonToDelete = lessons.find((lesson) => lesson.id === lessonId)
+
+        if (!lessonToDelete) {
+            return {
+                status: "error",
+                message: "Lesson not found"
+            }
+        }
+
+        const remainingLessons = lessons.filter((lesson) => lesson.id !== lessonId)
+
+        const updates = remainingLessons.map((lesson, index) => prisma.lesson.update({
+            where: {
+                id: lesson.id,
+            },
+            data: {
+                position: index + 1,
+            }
+        }))
+
+        await prisma.$transaction([...updates, prisma.lesson.delete({
+            where: {
+                id: lessonId,
+                chapterId: chapterId,
+            }
+        })])
+
+        revalidatePath(`/admin/courses/${courseId}/edit`)
+
+        return {
+            status: "success",
+            message: "Lesson deleted successfully"
+        }
+    } catch {
+        return {
+            status: "error",
+            message: "Failed to delete lesson"
+        }
+    }
+}
+
+export async function deleteChapter({chapterId, courseId}: {chapterId: string, courseId: string}): Promise<ApiResponse> {
+    await requireAdmin()
+    try {
+        const courseWithChapters = await prisma.course.findUnique({
+            where: {
+                id: courseId,
+            },
+            select: {
+                chapter: {
+                    orderBy: {
+                        position: "asc",
+                    },
+                    select: {
+                        id: true,
+                        position: true,
+                    }
+                } 
+            }
+        })
+
+        if (!courseWithChapters) {
+            return {
+                status: "error",
+                message: "Chapter not found"
+            }
+        }
+
+        const chapters = courseWithChapters.chapter
+
+        const chapterToDelete = chapters.find((chapter) => chapter.id === chapterId)
+
+        if (!chapterToDelete) {
+            return {
+                status: "error",
+                message: "Chapter not found"
+            }
+        }
+
+        const remainingChapters = chapters.filter((chapter) => chapter.id !== chapterId)
+
+        const updates = remainingChapters.map((chapter, index) => {
+            return prisma.chapter.update({
+                where: {
+                    id: chapter.id,
+                },
+                data: {
+                    position: index + 1,
+                }
+            })
+        })
+
+        await prisma.$transaction([...updates, prisma.chapter.delete({
+            where: {
+                id: chapterId,
+            }
+        })])
+
+        revalidatePath(`/admin/courses/${courseId}/edit`)
+
+        return {
+            status: "success",
+            message: "Chapter deleted successfully"
+        }
+    } catch {
+        return {
+            status: "error",
+            message: "Failed to delete chapter"
         }
     }
 }
