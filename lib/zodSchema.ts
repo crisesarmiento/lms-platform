@@ -17,5 +17,21 @@ export const courseSchema = z.object({
     status: z.enum(courseStatus,{message: "Status is required"}),
 });
 
+export const chapterSchema = z.object({
+    name: z.string().min(3, "Name must be at least 3 characters long"),
+    courseId: z.string().uuid({ message: "Course ID is invalid" }), 
+})
+
+export const lessonSchema = z.object({
+    name: z.string().min(3, "Name must be at least 3 characters long"),
+    courseId: z.string().uuid({ message: "Course ID is invalid" }), 
+    chapterId: z.string().uuid({ message: "Chapter ID is invalid" }),
+    description: z.string().min(3, "Description must be at least 3 characters long").optional(),
+    thumbnailKey: z.string().min(1, "Thumbnail key is required").optional(),
+    videoKey: z.string().min(1, "Video key is required").optional(),
+})
+
 
 export type CourseSchemaType = z.infer<typeof courseSchema>;
+export type ChapterSchemaType = z.infer<typeof chapterSchema>;
+export type LessonSchemaType = z.infer<typeof lessonSchema>;

@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
-import { courseSchema, CourseSchemaType } from "@/lib/zodSchema";
+import { chapterSchema, ChapterSchemaType, courseSchema, CourseSchemaType, lessonSchema, LessonSchemaType } from "@/lib/zodSchema";
 import { ApiResponse } from "@/lib/types";
 import { requireAdmin } from "@/app/data/admin/require-admin";
 import arcjet, { detectBot, fixedWindow } from "@/lib/arcjet";
@@ -141,6 +141,103 @@ export async function reorderLessons(chapterId: string, lessons: { id: string; p
         return {
             status: "error",
             message: "Failed to reorder lessons"
+        }
+    }
+}
+
+export async function createChapter(values: ChapterSchemaType): Promise<ApiResponse> {
+    await requireAdmin()
+    try {
+        const result = chapterSchema.safeParse(values)
+
+        if (!result.success) {
+            return {
+                status: "error",
+                message: "Invalid Form Data"
+            }
+        }
+
+        await prisma.$transaction(async (tx) => {
+            const maxPosition = await tx.chapter.findFirst({
+                where: {
+                    courseId: result.data.courseId,
+                },
+                select: {
+                    position: true,
+                },
+                orderBy: {
+                    position: "desc",
+                },
+            })
+            await tx.chapter.create({
+                data: {
+                    title: result.data.name,
+                    courseId: result.data.courseId,
+                    position: (maxPosition?.position ?? 0) + 1,
+                }
+            })
+        })
+
+        revalidatePath(`/admin/courses/${result.data.courseId}/edit`)
+        
+        return {
+            status: "success",
+            message: "Chapter created successfully"
+        }
+    } catch {
+        return {
+            status: "error",
+            message: "Failed to create chapter"
+        }
+    }
+}
+
+export async function createLesson(values: LessonSchemaType): Promise<ApiResponse> {
+    await requireAdmin()
+    try {
+        const result = lessonSchema.safeParse(values)
+
+        if (!result.success) {
+            return {
+                status: "error",
+                message: "Invalid Form Data"
+            }
+        }
+
+        await prisma.$transaction(async (tx) => {
+            const maxPosition = await tx.lesson.findFirst({
+                where: {
+                    chapterId: result.data.chapterId,
+                },
+                select: {
+                    position: true,
+                },
+                orderBy: {
+                    position: "desc",
+                },
+            })
+            await tx.lesson.create({
+                data: {
+                    title: result.data.name,
+                    description: result.data.description,
+                    thumbnailKey: result.data.thumbnailKey,
+                    videoKey: result.data.videoKey,
+                    chapterId: result.data.chapterId,
+                    position: (maxPosition?.position ?? 0) + 1,
+                }
+            })
+        })
+
+        revalidatePath(`/admin/courses/${result.data.chapterId}/edit`)
+        
+        return {
+            status: "success",
+            message: "Lesson created successfully"
+        }
+    } catch {
+        return {
+            status: "error",
+            message: "Failed to create lesson"
         }
     }
 }
