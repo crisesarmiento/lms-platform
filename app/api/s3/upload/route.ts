@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { v4 as uuidv4 } from "uuid";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { S3 } from "@/lib/S3Client"
-import arcjet, { detectBot, fixedWindow } from "@/lib/arcjet"
+import arcjet, { fixedWindow } from "@/lib/arcjet"
 import { requireAdmin } from "@/app/data/admin/require-admin";
 
 export const fileUploadSchema = z.object({
@@ -14,11 +14,7 @@ export const fileUploadSchema = z.object({
     size: z.number().min(1, {message: "File size is required"}),
 }); 
 
-const aj = arcjet.withRule(detectBot({
-    mode: "LIVE",
-    allow: [],
-
-})).withRule(fixedWindow({
+const aj = arcjet.withRule(fixedWindow({
     mode: "LIVE",
     window: 60,
     max: 5,

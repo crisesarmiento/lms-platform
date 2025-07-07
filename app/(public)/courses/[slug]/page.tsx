@@ -20,6 +20,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowRight, CheckIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { enrollCourse } from "./actions";
 
 type Params = Promise<{ slug: string }>;
 
@@ -237,10 +238,17 @@ export default async function SlugPage({ params }: { params: Params }) {
                   </li>
                 </ul>
               </div>
-              <Button className="w-full">
-                Enroll Now!
-                <ArrowRight className="size-4" />
-              </Button>
+              <form
+                action={async () => {
+                  "use server";
+                  await enrollCourse(course.id);
+                }}
+              >
+                <Button className="w-full">
+                  Enroll Now!
+                  <ArrowRight className="size-4" />
+                </Button>
+              </form>
               <p className="mt-3 text-center text-xs text-muted-foreground">
                 30-day money-back guarantee
               </p>
