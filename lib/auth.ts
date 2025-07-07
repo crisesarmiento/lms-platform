@@ -11,10 +11,19 @@ export const auth = betterAuth({
     database: prismaAdapter(prisma, {
         provider: "postgresql",
     }),
+    baseURL: "https://a704-2803-9800-b887-82ee-1c55-bce4-db96-121f.ngrok-free.app",
+    trustedOrigins: [
+        "http://localhost:3000",
+        "https://a704-2803-9800-b887-82ee-1c55-bce4-db96-121f.ngrok-free.app"
+    ],
     socialProviders: {
         github: {
-            clientId: env.AUTH_GITHUB_CLIENT_ID,
-            clientSecret: env.AUTH_GITHUB_CLIENT_SECRET,
+            clientId: process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_BASE_URL?.includes('ngrok') 
+                ? env.AUTH_GITHUB_CLIENT_ID_NGROK 
+                : env.AUTH_GITHUB_CLIENT_ID,
+            clientSecret: process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_BASE_URL?.includes('ngrok')
+                ? env.AUTH_GITHUB_CLIENT_SECRET_NGROK
+                : env.AUTH_GITHUB_CLIENT_SECRET,
         },
     },
     plugins: [

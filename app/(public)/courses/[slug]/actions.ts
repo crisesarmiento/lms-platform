@@ -1,9 +1,10 @@
-"user server"
-
+"use server"
 import { ApiResponse } from "@/lib/types";
 import { requireUser } from "@/app/data/user/require-user";
 import { prisma } from "@/lib/db";
-import { mp } from "@/lib/mp";
+import { preference } from "@/lib/mp";
+import { redirect } from "next/navigation";
+import { Enrollment } from "@/lib/generated/prisma";
 
 export async function enrollCourse(courseId:string): Promise<ApiResponse> {
     const user = await requireUser()
@@ -30,58 +31,84 @@ export async function enrollCourse(courseId:string): Promise<ApiResponse> {
             }
         }
 
-        let mpCustomerId:string
-
-        const userWithMpCustomerId = await prisma.user.findUnique({
+        // Check for existing enrollment first
+        const existingEnrollment = await prisma.enrollment.findUnique({
             where: {
-                id: user.id
-            },
-            select: {
-                mpCustomerId: true
-            }
-        })
-
-        if (userWithMpCustomerId?.mpCustomerId) {
-            mpCustomerId = userWithMpCustomerId.mpCustomerId
-        } else {
-            const customer = await mp.customer.create({
-                email: user.email,
-                name: user.name,
-                metadata: {
+                userId_courseId: {
+                    courseId,
                     userId: user.id
                 }
-            })
-            mpCustomerId = customer.id
+            },
+            select: {
+                id: true,
+                status: true,
+            }
+        });
 
-            await prisma.user.update({
+        if (existingEnrollment?.status === "Approved") {
+            return {
+                status: "success",
+                message: "You are already enrolled in this course"
+            };
+        }
+
+        let enrollment: Enrollment;
+
+        if (existingEnrollment) {
+            // Update existing enrollment
+            enrollment = await prisma.enrollment.update({
                 where: {
-                    id: user.id
+                    id: existingEnrollment.id
                 },
                 data: {
-                    mpCustomerId: customer.id
+                    amount: course.price * 100,
+                    status: "Pending",
+                    updatedAt: new Date()
                 }
-            })
+            });
+        } else {
+            // Create new enrollment
+            enrollment = await prisma.enrollment.create({
+                data: {
+                    courseId,
+                    userId: user.id,
+                    amount: course.price * 100,
+                    status: "Pending"
+                }
+            });
         }
 
-    
-
-        const enrollment = await prisma.enrollment.create({
-            data: {
-                courseId,
-                userId: user.id,
-                amount: course.price,
-                status: "Pending"
+        // Create MercadoPago preference
+        const preferenceResult = await preference.create({
+            body: {
+                items: [{
+                    id: courseId,
+                    title: course.title,
+                    unit_price: enrollment.amount / 100,
+                    quantity: 1,
+                }],
+                back_urls: {
+                    success: `${process.env.NEXT_PUBLIC_BASE_URL}/courses/${course.slug}/success`,
+                    failure: `${process.env.NEXT_PUBLIC_BASE_URL}/courses/${course.slug}/failure`,
+                    pending: `${process.env.NEXT_PUBLIC_BASE_URL}/courses/${course.slug}/pending`,
+                },
+                external_reference: enrollment.id,
+                notification_url: `${process.env.NEXT_PUBLIC_BASE_URL}/api/webhooks/mercadopago`,
             }
-        })
+        });
 
-        return {
-            status: "success",
-            message: "Course enrolled successfully"
-        }
+        // Redirect to MercadoPago checkout
+        redirect(preferenceResult.init_point!);
+            
     } catch {
         return {
             status: "error",
-            message: "Failed to enroll in course"
+            message: "Something went wrong"
         }
     }
+}
+
+// Form action wrapper that doesn't return a value
+export async function enrollCourseFormAction(courseId: string): Promise<void> {
+    await enrollCourse(courseId);
 }

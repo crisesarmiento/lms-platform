@@ -9,6 +9,8 @@ export const env = createEnv({
     BETTER_AUTH_URL: z.string().url(),
     AUTH_GITHUB_CLIENT_ID: z.string().min(1),
     AUTH_GITHUB_CLIENT_SECRET: z.string().min(1),
+    AUTH_GITHUB_CLIENT_ID_NGROK: z.string().min(1),
+    AUTH_GITHUB_CLIENT_SECRET_NGROK: z.string().min(1),
     ARCJET_KEY: z.string().min(1),
     RESEND_API_KEY: z.string().min(1),
     AWS_ACCESS_KEY_ID: z.string().min(1),
@@ -17,6 +19,7 @@ export const env = createEnv({
     AWS_ENDPOINT_URL_IAM: z.string().min(1),
     AWS_REGION: z.string().min(1), 
     MP_ACCESS_TOKEN: z.string().min(1),
+    MP_WEBHOOK_SECRET: z.string().min(1),
   },
   client: {
     NEXT_PUBLIC_S3_BUCKET_NAME_IMAGES: z.string().min(1),

@@ -32,8 +32,6 @@ model User {
   banExpires DateTime?
   enrollment Enrollment[]
 
-  mpCustomerId String? @unique
-
   @@unique([email])
   @@map("user")
 }
@@ -153,8 +151,10 @@ model Lesson {
 model Enrollment {
   id String @id @default(uuid())
 
-  amount Int
-  status EnrollmentStatus @default(Pending)
+  amount         Int
+  mpPaymentId    String?
+  mpPreferenceId String?
+  status         EnrollmentStatus @default(Pending)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -164,6 +164,8 @@ model Enrollment {
 
   User   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
+
+  @@unique([userId, courseId])
 }
 
 enum EnrollmentStatus {
