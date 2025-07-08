@@ -1,114 +1,111 @@
-"use server"
+// actions.ts
+"use server";
 import { ApiResponse } from "@/lib/types";
 import { requireUser } from "@/app/data/user/require-user";
 import { prisma } from "@/lib/db";
-import { preference } from "@/lib/mp";
-import { redirect } from "next/navigation";
+import { createPreference } from "@/lib/mp";
 import { Enrollment } from "@/lib/generated/prisma";
+import arcjet, { fixedWindow } from "@/lib/arcjet";
+import { request } from "@arcjet/next";
+import { redirect } from "next/navigation";
+import { env } from "@/lib/env";
 
-export async function enrollCourse(courseId:string): Promise<ApiResponse> {
-    const user = await requireUser()
-    
-    try 
-    {
+const aj = arcjet.withRule(
+  fixedWindow({
+    mode: "LIVE",
+    window: "1m",
+    max: 5,
+  })
+);
 
-        const course = await prisma.course.findUnique({
-            where: {
-                id: courseId
-            },
-            select: {
-                id: true,
-                title: true,
-                price: true,
-                slug: true
-            }
-        })
+export async function enrollCourse(courseId: string): Promise<ApiResponse> {
+  const user = await requireUser();
 
-        if (!course) {
-            return {
-                status: "error",
-                message: "Course not found"
-            }
-        }
+  try {
+    const req = await request();
+    const decision = await aj.protect(req, {
+      fingerprint: user.id,
+    });
 
-        // Check for existing enrollment first
-        const existingEnrollment = await prisma.enrollment.findUnique({
-            where: {
-                userId_courseId: {
-                    courseId,
-                    userId: user.id
-                }
-            },
-            select: {
-                id: true,
-                status: true,
-            }
-        });
-
-        if (existingEnrollment?.status === "Approved") {
-            return {
-                status: "success",
-                message: "You are already enrolled in this course"
-            };
-        }
-
-        let enrollment: Enrollment;
-
-        if (existingEnrollment) {
-            // Update existing enrollment
-            enrollment = await prisma.enrollment.update({
-                where: {
-                    id: existingEnrollment.id
-                },
-                data: {
-                    amount: course.price * 100,
-                    status: "Pending",
-                    updatedAt: new Date()
-                }
-            });
-        } else {
-            // Create new enrollment
-            enrollment = await prisma.enrollment.create({
-                data: {
-                    courseId,
-                    userId: user.id,
-                    amount: course.price * 100,
-                    status: "Pending"
-                }
-            });
-        }
-
-        // Create MercadoPago preference
-        const preferenceResult = await preference.create({
-            body: {
-                items: [{
-                    id: courseId,
-                    title: course.title,
-                    unit_price: enrollment.amount / 100,
-                    quantity: 1,
-                }],
-                back_urls: {
-                    success: `${process.env.NEXT_PUBLIC_BASE_URL}/courses/${course.slug}/success`,
-                    failure: `${process.env.NEXT_PUBLIC_BASE_URL}/courses/${course.slug}/failure`,
-                    pending: `${process.env.NEXT_PUBLIC_BASE_URL}/courses/${course.slug}/pending`,
-                },
-                external_reference: enrollment.id,
-                notification_url: `${process.env.NEXT_PUBLIC_BASE_URL}/api/webhooks/mercadopago`,
-            }
-        });
-
-        // Redirect to MercadoPago checkout
-        redirect(preferenceResult.init_point!);
-            
-    } catch {
-        return {
-            status: "error",
-            message: "Something went wrong"
-        }
+    if (decision.isDenied()) {
+      return {
+        status: "error",
+        message: "Rate Limit Exceeded",
+      };
     }
-}
 
-// Form action wrapper that doesn't return a value
-export async function enrollCourseFormAction(courseId: string): Promise<void> {
-    await enrollCourse(courseId);
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, title: true, price: true, slug: true },
+    });
+
+    if (!course) {
+      return {
+        status: "error",
+        message: "Course not found",
+      };
+    }
+
+    const existingEnrollment = await prisma.enrollment.findUnique({
+      where: {
+        userId_courseId: { courseId, userId: user.id },
+      },
+      select: { id: true, status: true },
+    });
+
+    if (existingEnrollment?.status === "Approved") {
+      return {
+        status: "success",
+        message: "You are already enrolled in this course",
+      };
+    }
+
+    let enrollment: Enrollment;
+
+    if (existingEnrollment) {
+      enrollment = await prisma.enrollment.update({
+        where: { id: existingEnrollment.id },
+        data: { amount: course.price, status: "Pending", updatedAt: new Date() },
+      });
+    } else {
+      enrollment = await prisma.enrollment.create({
+        data: { courseId, userId: user.id, amount: course.price, status: "Pending" },
+      });
+    }
+
+    // Crear preferencia de pago
+    const preferenceResult = await createPreference({
+      items: [
+        {
+          id: course.id,
+          title: course.title,
+          unit_price: course.price,
+          quantity: 1,
+        },
+      ],
+      back_urls: {
+        success: `${env.BETTER_AUTH_URL}/payment/success`,
+        failure: `${env.BETTER_AUTH_URL}/payment/cancel`,
+      },
+      notification_url: `${env.BETTER_AUTH_URL}/api/webhooks/mercadopago`,
+      metadata: {
+        userId: user.id,
+        courseId: course.id,
+        enrollmentId: enrollment.id,
+      },
+    });
+
+    if (preferenceResult && preferenceResult.init_point) {
+      // Opcional: Guardar el ID de la preferencia en la base de datos
+      await prisma.enrollment.update({
+        where: { id: enrollment.id },
+        data: { mpPreferenceId: preferenceResult.id },
+      });
+      redirect(preferenceResult.init_point);
+    } else {
+      redirect(`${env.BETTER_AUTH_URL}/payment/cancel`);
+    }
+  } catch (error) {
+    redirect(`${env.BETTER_AUTH_URL}/payment/cancel`);
+  }
 }

@@ -11,7 +11,9 @@ export const auth = betterAuth({
     database: prismaAdapter(prisma, {
         provider: "postgresql",
     }),
-    baseURL: "https://a704-2803-9800-b887-82ee-1c55-bce4-db96-121f.ngrok-free.app",
+    baseURL: process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_BASE_URL?.includes('ngrok')
+        ? process.env.NEXT_PUBLIC_BASE_URL
+        : "http://localhost:3000",
     trustedOrigins: [
         "http://localhost:3000",
         "https://a704-2803-9800-b887-82ee-1c55-bce4-db96-121f.ngrok-free.app"
